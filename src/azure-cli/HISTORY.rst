@@ -87,6 +87,7 @@ Release History
 * `az containerapp up`: Use safely resolved Docker executable paths for local buildpack checks, ACR login, and image pushes (#34581)
 * Fix #33548: `az containerapp job start`: Fix `--image` being replaced with the quickstart image when `--registry-identity` is `system` (#34602)
 * `az containerapp create/update`: Fix `--env-vars` to treat a value as a secret reference only when it starts with `secretref` (#34556)
+* Fix #34443: `az containerapp exec`: Stop sending empty stdin frames when stdin reaches EOF, forward EOT and close the session after a short grace period
 
 **Cosmos DB**
 

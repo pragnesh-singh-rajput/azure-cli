@@ -47,6 +47,13 @@ SSH_BACKUP_ENCODING = "latin_1"
 
 SSH_CTRL_C_MSG = b"\x00\x00\x03"
 
+# forward byte + stdin byte + EOT (ctrl+D), sent once when stdin reaches EOF
+SSH_EOT_MSG = b"\x00\x00\x04"
+
+# How long to wait for the remote process to exit and flush its output
+# after stdin EOF before closing the exec session ourselves.
+SSH_EOF_GRACE_SECONDS = 5
+
 
 class WebSocketConnection:
     def __init__(self, cmd, resource_group_name, name, revision, replica, container, startup_command):
@@ -145,6 +152,20 @@ def read_ssh(connection: WebSocketConnection, response_encodings):
 def _send_stdin(connection: WebSocketConnection, getch_fn):
     while connection.is_connected:
         ch = getch_fn()
+        if not ch:
+            # stdin reached EOF (for example, piped input was exhausted).
+            # Forward EOT so the remote process sees end-of-input, then give
+            # it a short grace period to exit and flush output before
+            # closing the session. Sending the bare input prefix here would
+            # loop forever emitting empty frames.
+            if connection.is_connected:
+                connection.send(SSH_EOT_MSG)
+            deadline = time.monotonic() + SSH_EOF_GRACE_SECONDS
+            while connection.is_connected and time.monotonic() < deadline:
+                time.sleep(0.1)
+            if connection.is_connected:
+                connection.disconnect()
+            return
         if connection.is_connected:
             connection.send(b"".join([SSH_INPUT_PREFIX, ch]))
 
